@@ -1,0 +1,46 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Prepare web assets & Capacitor iOS
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          npm install
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build unsigned .app and package .ipa
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build \
+            SYMROOT=$PWD/build
+
+          mkdir -p Payload
+          cp -r build/Release-iphoneos/App.app Payload/
+          zip -r BlockBlast.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlockBlast-IPA
+          path: BlockBlast.ipa
